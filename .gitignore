@@ -1,0 +1,94 @@
+# Built application files
+*.apk
+*.ap_
+*.aab
+
+# Files for the ART/Dalvik VM
+*.dex
+
+# Java class files
+*.class
+
+# Generated files
+bin/
+gen/
+out/
+release/
+
+# Gradle
+.gradle/
+build/
+**/build/
+
+# Local configuration (SDK path, signing — do not commit)
+local.properties
+*.jks
+*.keystore
+keystore.properties
+secrets.properties
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+!.idea/codeStyles/
+!.idea/inspectionProfiles/
+!.idea/runConfigurations/
+captures/
+.navigation/
+
+# NDK / CMake
+.externalNativeBuild/
+.cxx/
+obj/
+
+# Kotlin
+.kotlin/
+
+# macOS
+.DS_Store
+**/.DS_Store
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Linux
+*~
+
+# Log / temp
+*.log
+*.tmp
+*.swp
+*~.nib
+
+# Profiling
+*.hprof
+
+# Lint
+lint/intermediates/
+lint/generated/
+lint/outputs/
+lint/tmp/
+
+# Test / coverage
+**/jacoco.exec
+test-results/
+coverage/
+*.exec
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots
+fastlane/test_output
+
+# Google Services (uncomment if you keep secrets out of repo)
+# google-services.json
+
+# Misc
+*.bak
+*.orig
+.fleet/
+.vscode/
+.cursor/
+agent-transcripts/
