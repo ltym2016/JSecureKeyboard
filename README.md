@@ -31,7 +31,38 @@ Android **Compose 安全键盘 SDK**（模块：`libSBK`）。
 
 ## 接入方式
 
-### 本地 Module（推荐当前仓库用法）
+### JitPack（推荐）
+
+**1. 使用方 `settings.gradle.kts`：**
+
+```kotlin
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven { url = uri("https://jitpack.io") }
+    }
+}
+```
+
+**2. 使用方 `app/build.gradle.kts`：**
+
+```kotlin
+dependencies {
+    // Tag 示例：1.0.0 或 v1.0.0（与 GitHub Release / Tag 一致）
+    implementation("com.github.ltym2016:JSecureKeyboard:1.0.0")
+}
+```
+
+若按模块坐标拉取：
+
+```kotlin
+implementation("com.github.ltym2016:JSecureKeyboard:libSBK:1.0.0")
+```
+
+仓库：https://github.com/ltym2016/JSecureKeyboard · JitPack：https://jitpack.io/#ltym2016/JSecureKeyboard
+
+### 本地 Module
 
 ```kotlin
 // settings.gradle.kts
@@ -43,26 +74,28 @@ dependencies {
 }
 ```
 
-### GitHub 源码依赖（上传后）
+### 发布到 JitPack（维护者）
 
-```kotlin
-// settings.gradle.kts
-dependencyResolutionManagement {
-    repositories {
-        mavenCentral()
-        google()
-        maven { url = uri("https://jitpack.io") } // 若发布到 JitPack
-    }
-}
+1. 确保 `libSBK` 已配置 `maven-publish`（本仓库已配好），根目录有 `jitpack.yml`（JDK 17）。
+2. 本地自检：
 
-// app/build.gradle.kts
-dependencies {
-    implementation("com.github.ltym2016:JSecureKeyboard:<tag>")
-}
+```bash
+./gradlew :libSBK:publishReleasePublicationToMavenLocal
 ```
 
-> 仓库地址：https://github.com/ltym2016/JSecureKeyboard  
-> 尚未发布到 JitPack 时，请以 `project(":libSBK")` 或 submodule 方式引入。
+3. 打 Tag 并推送（版本号自定）：
+
+```bash
+git tag 1.0.0
+git push origin 1.0.0
+```
+
+也可在 GitHub → Releases → Draft a new release，填 Tag `1.0.0` 后 Publish。
+
+4. 打开 https://jitpack.io/#ltym2016/JSecureKeyboard ，选中对应 Tag，等构建变绿。
+5. 按页面提示复制依赖坐标即可。
+
+> 首次构建可能要几分钟；失败可点 Log 查看。多模块时优先用 `com.github.ltym2016:JSecureKeyboard:libSBK:Tag`。
 
 ---
 
