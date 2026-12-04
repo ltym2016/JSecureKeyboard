@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ltym.sbk.core.KeyboardController
 import com.ltym.sbk.core.KeyboardMode
+import kotlinx.coroutines.delay
 
 private const val MIN_BOX_COUNT = 4
 private const val MAX_BOX_COUNT = 8
@@ -78,6 +81,7 @@ fun SecurePinBoxes(
         length >= count -> count - 1
         else -> length
     }
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
 
     LaunchedEffect(targetId, count) {
         controller.setTargetMaxLength(targetId, count)
@@ -86,6 +90,13 @@ fun SecurePinBoxes(
     LaunchedEffect(length, count, selected) {
         if (selected && length >= count) {
             onCompleted?.invoke(length)
+        }
+    }
+
+    LaunchedEffect(selected) {
+        if (selected) {
+            delay(IME_ENTER_MS.toLong())
+            bringIntoViewRequester.bringIntoView()
         }
     }
 
@@ -98,7 +109,9 @@ fun SecurePinBoxes(
     }
 
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(bringIntoViewRequester),
         verticalArrangement = Arrangement.spacedBy(style.labelSpacing),
         horizontalAlignment = style.horizontalAlignment,
     ) {

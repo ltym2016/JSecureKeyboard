@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ltym.sbk.core.KeyboardController
 import com.ltym.sbk.core.KeyboardMode
+import kotlinx.coroutines.delay
 
 /**
  * SDK 专用安全输入框（非系统 TextField），与安全键盘成套使用。
@@ -75,6 +78,15 @@ fun SecureField(
     val selected = enabled && controller.visible && active
     // 按 target 独立展示；切换其它输入框不会清空本框
     val displayText = controller.displayTextFor(targetId)
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+
+    LaunchedEffect(selected) {
+        if (selected) {
+            // 等 Overlay 键盘占位完成后再滚入，避免仍被挡住
+            delay(IME_ENTER_MS.toLong())
+            bringIntoViewRequester.bringIntoView()
+        }
+    }
 
     val openKeyboard = {
         if (enabled) {
@@ -84,7 +96,9 @@ fun SecureField(
     }
 
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(bringIntoViewRequester),
         verticalArrangement = Arrangement.spacedBy(style.labelSpacing),
     ) {
         when {
@@ -194,49 +208,52 @@ private fun DefaultSecureFieldContent(scope: SecureFieldContentScope) {
         scrollState.scrollTo(scrollState.maxValue)
     }
 
-    if (!scope.selected && scope.displayText.isEmpty()) {
-        Text(
-            text = scope.hint,
-            style = scope.style.hintTextStyle,
-            color = scope.style.hintColor,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        return
-    }
-
-    // 文本 + 光标同一行；光标紧跟内容，不贴右边缘
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(scrollState),
-        verticalAlignment = Alignment.CenterVertically,
+    // hint：仅在无内容时显示（获焦也不消失）；有输入后才隐藏
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        if (scope.displayText.isNotEmpty()) {
+        if (scope.displayText.isEmpty()) {
             Text(
-                text = scope.displayText,
-                style = scope.style.textStyle,
-                color = if (scope.enabled) {
-                    scope.style.textColor
-                } else {
-                    scope.style.disabledTextColor
-                },
+                text = scope.hint,
+                style = scope.style.hintTextStyle,
+                color = scope.style.hintColor,
                 maxLines = 1,
                 softWrap = false,
-                overflow = TextOverflow.Visible,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
-        if (scope.selected && scope.style.showCursor) {
-            Box(
-                modifier = Modifier
-                    .padding(start = if (scope.displayText.isEmpty()) 0.dp else 2.dp)
-                    .width(scope.style.cursorWidth)
-                    .height(scope.style.cursorHeight)
-                    .alpha(cursorAlpha)
-                    .background(scope.style.cursorColor),
-            )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(scrollState),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (scope.displayText.isNotEmpty()) {
+                Text(
+                    text = scope.displayText,
+                    style = scope.style.textStyle,
+                    color = if (scope.enabled) {
+                        scope.style.textColor
+                    } else {
+                        scope.style.disabledTextColor
+                    },
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Visible,
+                )
+            }
+            if (scope.selected && scope.style.showCursor) {
+                Box(
+                    modifier = Modifier
+                        .padding(start = if (scope.displayText.isEmpty()) 0.dp else 2.dp)
+                        .width(scope.style.cursorWidth)
+                        .height(scope.style.cursorHeight)
+                        .alpha(cursorAlpha)
+                        .background(scope.style.cursorColor),
+                )
+            }
         }
     }
 }

@@ -143,6 +143,14 @@ fun SecureKeyboardSampleScreen(rootModifier: Modifier = Modifier) {
             ) {
                 Text("清空")
             }
+
+            SecureField(
+                controller = controller,
+                targetId = "pin1",
+                initialMode = KeyboardMode.Number,
+                label = "数字模式(KeyboardMode.Number)",
+                hint = "请输入支付密码",
+            )
         }
     }
 }

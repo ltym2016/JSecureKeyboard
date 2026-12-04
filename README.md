@@ -2,17 +2,13 @@
 
 Android **Compose 安全键盘 SDK**（模块：`libSBK`）。
 
-- 不使用系统 `TextField` / IME，专用 `SecureField` / `SecurePinBoxes` 输入
-- 同窗底部弹出安全键盘（非 Dialog），支持数字 / 字母 / 符号盘与乱序
-- 多输入目标独立缓冲（按 `targetId` 隔离）
-- 可配置主题、超时、FLAG_SECURE、环境检测等
-
 最低 SDK：**minSdk 24** · 需要 **Jetpack Compose**。
 
 ---
 
 ## 目录
 
+- [功能清单](#功能清单)
 - [接入方式](#接入方式)
 - [5 分钟上手](#5-分钟上手)
 - [核心概念](#核心概念)
@@ -26,6 +22,97 @@ Android **Compose 安全键盘 SDK**（模块：`libSBK`）。
 - [乱序策略](#乱序策略)
 - [Demo](#demo)
 - [注意事项](#注意事项)
+
+---
+
+## 功能清单
+
+基于当前 `libSBK` 源码已实现能力（可直接使用）：
+
+### 输入组件
+
+| 功能 | 说明 |
+| --- | --- |
+| `SecureField` | 专用单行安全输入框，点击弹出安全键盘，不接系统 IME |
+| `SecurePinBoxes` | 分格式 PIN / 验证码（4～8 格），填满可回调 `onCompleted` |
+| 多 `targetId` 独立缓冲 | 同一 `KeyboardController` 下多个输入控件互不覆盖 |
+| 掩码 / 明文展示 | 默认 `•` 掩码；可 `showPlaintext` / `togglePlaintext` 切换 |
+| Hint 策略 | 无内容时始终显示 hint（获焦不消失），有输入后才隐藏 |
+| 单行横向滚动 | 内容过长单行显示，光标紧跟输入内容 |
+| 样式高度自定义 | `SecureFieldStyle` / `SecurePinBoxStyle`：边框、背景、字号、光标、圆角、间距等 |
+| 槽位扩展 | `SecureField` 支持 leading / trailing / labelContent / content；方框支持 `cellContent` |
+
+### 键盘 UI
+
+| 功能 | 说明 |
+| --- | --- |
+| 同窗底部键盘 | `SecureKeyboardOverlay` / `SecureKeyboardHost`，非 Dialog |
+| 三套键盘 | 数字盘 / 字母盘 / 符号盘，可切换 |
+| Shift 大小写 | 字母盘支持大小写切换 |
+| 删除键 | 短按删一位；长按连删，松手即停 |
+| 「完成」键 | 仅收起键盘并保留已输入内容（≠ 业务提交） |
+| 点遮罩关闭 | `dismissOnTouchOutside`，点击键盘上方空白关闭 |
+| 系统返回键 | 键盘可见时 Back 关闭键盘 |
+| 弹出 / 收起动画 | 接近系统 IME 的上下滑动动画 |
+| 底部铺满 | 面板背景延伸到屏幕底（含导航区），避免漏空 |
+| 键盘主题 | `SecureKeyboardTheme` 配置颜色、键高、字号、圆角等 |
+
+### 乱序
+
+| 功能 | 说明 |
+| --- | --- |
+| 打开时乱序 | `shuffleOnShow` + 各盘开关 |
+| 切盘时乱序 | 进入数字 / 字母 / 符号盘时按配置乱序 |
+| 按键后乱序 | `shuffleOnEachKey`（默认关闭） |
+| 完成后乱序 | `shuffleOnComplete`（`confirm` / `takePin` 后） |
+| 分盘开关 | `shuffleDigits` / `shuffleLetters` / `shuffleSymbols` |
+| 功能键可选乱序 | `shuffleFunctionKeys`；默认功能键位置固定 |
+| 空格不乱序 | 空格键位置固定，不参与 Fisher–Yates 乱序 |
+
+### 安全
+
+| 功能 | 说明 |
+| --- | --- |
+| PIN 会话混淆缓冲 | `PinSession` 内存映射混淆，UI 默认不持有明文 |
+| `FLAG_SECURE` | 键盘可见时可防截屏 / 录屏（可关） |
+| 打开 / 关闭清剪贴板 | 配合 `FLAG_SECURE` 会话清理剪贴板 |
+| 遮挡检测 | `blockWhenObscured` 时禁止 get / take / confirm |
+| 环境启发式检测 | 可选检测 debugger / debuggable / 模拟器 / root / hook 痕迹 |
+| 高风险锁定 | `lockOnHighRisk` 时可直接锁定键盘 |
+| 签名校验工具 | `EnvironmentDetector.verifySigningCertSha256`（供业务自行调用） |
+| 无障碍弱化 | 宿主 View 降低无障碍暴露（`IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS`） |
+| 关闭防穿透 | 收起后短时间忽略再次 `show`，避免触摸穿透误开 |
+
+### 生命周期与策略
+
+| 功能 | 说明 |
+| --- | --- |
+| 前后台感知 | `ProcessLifecycleOwner`：进后台可隐藏键盘 / 清空全部输入 |
+| 关闭时清空 | `clearOnDismiss`：点遮罩 / 返回关闭时清空当前 target |
+| 输入超时清空 | `inputTimeoutMs`：无操作超时自动清空 |
+| 空闲锁定 | `lockAfterTimeoutMs`：超时锁定直至重新 `show` |
+| 确认失败锁定 | `maxConfirmErrors`：连续确认失败达上限后锁定 |
+| `unlock()` | 业务可手动解锁 |
+
+### 业务 API
+
+| 功能 | 说明 |
+| --- | --- |
+| `getPin(targetId)` | 读取明文，**不清空** |
+| `takePin(targetId)` | 读取明文并**清空**该 target |
+| `clearPin(targetId?)` | 清空指定或全部 |
+| `confirm()` | 校验 `minLength` 后回调 `Completed` 并 take |
+| `setListener` | 监听内容变化 / 状态 / 完成 / 错误 |
+| `setTargetMaxLength` | 按 target 覆盖最大长度（方框格数会自动设置） |
+| `updateConfig` | 运行时热更新配置 |
+| `rememberKeyboardController` | Compose 侧创建并绑定生命周期 |
+
+### 分发
+
+| 功能 | 说明 |
+| --- | --- |
+| JitPack 发布 | `maven-publish` + `jitpack.yml`（JDK 17） |
+| Demo App | `:app` 示例：双输入框 + 6 格验证码 + 常用配置开关 |
 
 ---
 
@@ -115,7 +202,12 @@ fun LoginScreen() {
     )
 
     SecureKeyboardOverlay(controller = controller) {
-        Column(Modifier = Modifier.padding(24.dp)) {
+        // 内容区建议可滚动，键盘上推后可把输入框滚入可见区
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+        ) {
             // 普通安全输入框
             SecureField(
                 controller = controller,
@@ -486,15 +578,17 @@ LaunchedEffect(controller) {
 ## Overlay / Host
 
 ```kotlin
-// 推荐：内容 + 键盘
+// 推荐：内容 + 键盘（弹出时上推内容区，避免挡住输入框）
 SecureKeyboardOverlay(
     controller = controller,
     dismissOnTouchOutside = true, // 点遮罩关闭
 ) {
-    /* 页面内容 */
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        /* 页面内容：SecureField / SecurePinBoxes 会自动滚入可见区 */
+    }
 }
 
-// 或仅挂 Host（自行决定布局）
+// 或仅挂 Host（覆盖在内容之上，不压缩内容；需自行处理遮挡）
 SecureKeyboardHost(
     controller = controller,
     dismissOnTouchOutside = true,
@@ -506,6 +600,8 @@ SecureKeyboardHost(
 | `dismissOnTouchOutside` | `true` 时点击键盘上方空白关闭 |
 
 弹出 / 收起带接近系统 IME 的上下滑动动画；面板背景铺满至屏幕底（含导航区）。
+
+**避免输入框被挡住：** 使用 `SecureKeyboardOverlay`（键盘占位上推内容）+ 内容 `verticalScroll`；`SecureField` / `SecurePinBoxes` 在获得焦点后会自动 `bringIntoView`。
 
 ---
 
@@ -533,6 +629,7 @@ SecureKeyboardHost(
 4. 「完成」≠ 提交：只关键盘；业务提交请显式调用 API。
 5. `enableFlagSecure` 开启后，键盘可见期间系统截屏可能被限制（符合安全预期）。
 6. `SecurePinBoxes` 的 `boxCount` 会写入该 target 的最大长度，与全局 `maxLength` 独立。
+7. 页面请用 `SecureKeyboardOverlay`，内容区加 `verticalScroll`，避免底部输入框被键盘挡住。
 
 ---
 

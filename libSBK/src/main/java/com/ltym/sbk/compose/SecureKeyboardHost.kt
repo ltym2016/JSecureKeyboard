@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.pointerInput
@@ -32,14 +31,14 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.zIndex
 import com.ltym.sbk.core.KeyboardController
 
-/** 接近系统 IME 的弹出时长 */
-private const val IME_ENTER_MS = 280
+/** 接近系统 IME 的弹出时长（输入框 bringIntoView 也对齐此时长） */
+internal const val IME_ENTER_MS = 280
 /** 接近系统 IME 的收起时长 */
-private const val IME_EXIT_MS = 250
+internal const val IME_EXIT_MS = 250
 
 /**
- * 同窗内嵌底部安全键盘（非 Dialog）。
- * 弹出 / 收起使用自下而上滑动动画，观感接近系统软键盘。
+ * 同窗内嵌底部安全键盘（非 Dialog），覆盖在内容之上，不压缩内容区。
+ * 若需避免输入框被挡住，请优先使用 [SecureKeyboardOverlay]（会像系统 IME 一样上推内容）。
  */
 @Composable
 fun SecureKeyboardHost(
@@ -72,7 +71,6 @@ fun SecureKeyboardHost(
                 .focusProperties { canFocus = false }
                 .zIndex(1f),
         ) {
-            // 上方遮罩区：随键盘淡入淡出；仅目标可见时可点关闭
             AnimatedVisibility(
                 visibleState = animVisible,
                 enter = fadeIn(animationSpec = tween(IME_ENTER_MS, easing = LinearOutSlowInEasing)),
@@ -81,51 +79,27 @@ fun SecureKeyboardHost(
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
-                if (dismissOnTouchOutside) {
-                    val dismiss = rememberUpdatedState { controller.dismiss() }
-                    Spacer(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .focusProperties { canFocus = false }
-                            .pointerInput(Unit) {
-                                detectTapGestures(onPress = { dismiss.value.invoke() })
-                            },
-                    )
-                } else {
-                    Spacer(modifier = Modifier.fillMaxSize())
-                }
-            }
-
-            AnimatedVisibility(
-                visibleState = animVisible,
-                enter = slideInVertically(
-                    animationSpec = tween(IME_ENTER_MS, easing = LinearOutSlowInEasing),
-                    initialOffsetY = { fullHeight -> fullHeight },
-                ),
-                exit = slideOutVertically(
-                    animationSpec = tween(IME_EXIT_MS, easing = FastOutLinearInEasing),
-                    targetOffsetY = { fullHeight -> fullHeight },
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusProperties { canFocus = false }
-                    .clearAndSetSemantics { },
-            ) {
-                SecureKeyboardPanel(
-                    mode = controller.mode,
-                    isUpper = controller.isUpper,
-                    numberRows = controller.numberRows,
-                    letterRows = controller.letterRows,
-                    symbolRows = controller.symbolRows,
-                    onKey = { controller.onKey(it) },
-                    onDone = { controller.onDonePressed() },
-                    rootModifier = Modifier.fillMaxWidth(),
+                DismissOutsideSpacer(
+                    enabled = dismissOnTouchOutside,
+                    onDismiss = { controller.dismiss() },
                 )
             }
+
+            SecureKeyboardPanelAnimated(
+                controller = controller,
+                animVisible = animVisible,
+            )
         }
     }
 }
 
+/**
+ * 页面内容 + 底部安全键盘。
+ *
+ * 键盘弹出时会占用底部空间并压缩上方内容区（类似系统 IME），
+ * 配合内容区 [androidx.compose.foundation.verticalScroll] 与
+ * [SecureField] / [SecurePinBoxes] 的自动滚入可见区，避免输入框被挡住。
+ */
 @Composable
 fun SecureKeyboardOverlay(
     controller: KeyboardController,
@@ -133,14 +107,107 @@ fun SecureKeyboardOverlay(
     dismissOnTouchOutside: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    Box(modifier = modifier.fillMaxSize()) {
-        content()
-        SecureKeyboardHost(
-            controller = controller,
-            dismissOnTouchOutside = dismissOnTouchOutside,
+    val visible = controller.visible
+    val animVisible = remember {
+        MutableTransitionState(false)
+    }
+    animVisible.targetState = visible
+
+    SecureFlagEffect(enabled = visible && controller.config.enableFlagSecure)
+    HardenHostView()
+
+    BackHandler(enabled = visible) {
+        controller.dismiss()
+    }
+
+    ProvideSecureKeyboardTheme(controller.config.theme) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .focusProperties { canFocus = false },
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                content()
+
+                // 使用动画包顶层 API，避免落入外层 ColumnScope.AnimatedVisibility
+                androidx.compose.animation.AnimatedVisibility(
+                    visibleState = animVisible,
+                    enter = fadeIn(
+                        animationSpec = tween(IME_ENTER_MS, easing = LinearOutSlowInEasing),
+                    ),
+                    exit = fadeOut(
+                        animationSpec = tween(IME_EXIT_MS, easing = FastOutLinearInEasing),
+                    ),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    DismissOutsideSpacer(
+                        enabled = dismissOnTouchOutside,
+                        onDismiss = { controller.dismiss() },
+                    )
+                }
+            }
+
+            SecureKeyboardPanelAnimated(
+                controller = controller,
+                animVisible = animVisible,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DismissOutsideSpacer(
+    enabled: Boolean,
+    onDismiss: () -> Unit,
+) {
+    if (enabled) {
+        val dismiss = rememberUpdatedState(onDismiss)
+        Spacer(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
+                .fillMaxSize()
+                .focusProperties { canFocus = false }
+                .pointerInput(Unit) {
+                    detectTapGestures(onPress = { dismiss.value.invoke() })
+                },
+        )
+    } else {
+        Spacer(modifier = Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+private fun SecureKeyboardPanelAnimated(
+    controller: KeyboardController,
+    animVisible: MutableTransitionState<Boolean>,
+) {
+    AnimatedVisibility(
+        visibleState = animVisible,
+        enter = slideInVertically(
+            animationSpec = tween(IME_ENTER_MS, easing = LinearOutSlowInEasing),
+            initialOffsetY = { fullHeight -> fullHeight },
+        ),
+        exit = slideOutVertically(
+            animationSpec = tween(IME_EXIT_MS, easing = FastOutLinearInEasing),
+            targetOffsetY = { fullHeight -> fullHeight },
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusProperties { canFocus = false }
+            .clearAndSetSemantics { },
+    ) {
+        SecureKeyboardPanel(
+            mode = controller.mode,
+            isUpper = controller.isUpper,
+            numberRows = controller.numberRows,
+            letterRows = controller.letterRows,
+            symbolRows = controller.symbolRows,
+            onKey = { controller.onKey(it) },
+            onDone = { controller.onDonePressed() },
+            rootModifier = Modifier.fillMaxWidth(),
         )
     }
 }
